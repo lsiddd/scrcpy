@@ -88,6 +88,8 @@ struct sc_screen {
     enum sc_orientation orientation;
     // rectangle of the content (excluding black borders)
     struct SDL_FRect rect;
+    SDL_FPoint focus_point; // normalized content coordinates
+    uint64_t focus_until;
     bool window_shown;
 
     // only accessed from the thread calling sc_frame_sink_ops functions
@@ -211,6 +213,9 @@ sc_screen_handle_disconnection(struct sc_screen *screen);
 struct sc_point
 sc_screen_convert_window_to_frame_coords(struct sc_screen *screen,
                                          float x, float y);
+
+void
+sc_screen_show_focus_point(struct sc_screen *screen, float x, float y);
 
 // return true if the point, expressed in SDL window coordinates, is inside the
 // content rectangle

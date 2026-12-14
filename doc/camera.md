@@ -191,6 +191,21 @@ press <kbd>MOD</kbd>+<kbd>↑</kbd> to zoom in and <kbd>MOD</kbd>+<kbd>↓</kbd>
 zoom out. These controls require a control connection (omit `--no-control`).
 
 
+## Focus
+
+Left-click the subject to run autofocus once and hold the result. A yellow
+square briefly marks the requested point. Right-click or press <kbd>a</kbd>
+to restore the camera's default focus mode (usually continuous autofocus).
+
+For manual focus, press <kbd>↑</kbd> to focus nearer or <kbd>↓</kbd> to focus
+farther. Hold either key to keep adjusting the lens. The zoom shortcuts use
+the same arrows with <kbd>MOD</kbd> held down.
+
+Point focus requires autofocus regions. Manual focus requires an adjustable
+lens with manual control. These features are unavailable in high-speed mode
+or with `--no-control`. Use matching client and server builds.
+
+
 ## Webcam
 
 Combined with the [V4L2](v4l2.md) feature on Linux, the Android device camera

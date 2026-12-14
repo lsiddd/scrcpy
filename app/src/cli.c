@@ -1248,6 +1248,18 @@ static const struct sc_shortcut shortcuts[] = {
         .shortcuts = { "MOD+Down", "Scroll down" },
         .text = "Zoom camera out (camera mode only)",
     },
+    {
+        .shortcuts = { "Left-click" },
+        .text = "Focus on a point (camera mode only)",
+    },
+    {
+        .shortcuts = { "Right-click", "a" },
+        .text = "Restore automatic focus (camera mode only)",
+    },
+    {
+        .shortcuts = { "Up", "Down" },
+        .text = "Focus nearer or farther manually (camera mode only)",
+    },
 };
 
 static const struct sc_envvar envvars[] = {

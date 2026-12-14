@@ -63,6 +63,9 @@ _<kbd>[Super]</kbd> is typically the <kbd>Windows</kbd> or <kbd>Cmd</kbd> key._
  | Turn off the camera torch (camera mode only)| <kbd>MOD</kbd>+<kbd>Shift</kbd>+<kbd>t</kbd>
  | Zoom camera in (camera mode only)           | <kbd>MOD</kbd>+<kbd>↑</kbd> \| _Scroll up_
  | Zoom camera out (camera mode only)          | <kbd>MOD</kbd>+<kbd>↓</kbd> \| _Scroll down_
+ | Focus on a point (camera mode only)         | _Left-click_
+ | Restore autofocus (camera mode only)        | _Right-click_ \| <kbd>a</kbd>
+ | Focus nearer or farther (camera mode only)  | <kbd>↑</kbd> \| <kbd>↓</kbd>
 
 _¹Double-click on black borders to remove them._  
 _²Right-click turns the screen on if it was off, presses BACK otherwise._  

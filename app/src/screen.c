@@ -276,6 +276,35 @@ sc_screen_update_content_rect(struct sc_screen *screen) {
                          &screen->rect);
 }
 
+void
+sc_screen_show_focus_point(struct sc_screen *screen, float x, float y) {
+    float scale = sc_sdl_get_window_pixel_density(screen->window);
+    const SDL_FRect *r = &screen->rect;
+    screen->focus_point.x = (x * scale - r->x) / r->w;
+    screen->focus_point.y = (y * scale - r->y) / r->h;
+    screen->focus_until = SDL_GetTicks() + 900;
+}
+
+static void
+render_focus_point(struct sc_screen *screen) {
+    const SDL_FRect *r = &screen->rect;
+    float x = r->x + screen->focus_point.x * r->w;
+    float y = r->y + screen->focus_point.y * r->h;
+    float size = SDL_min(r->w, r->h) / 8;
+    SDL_FRect box = {x - size / 2, y - size / 2, size, size};
+    SDL_Renderer *renderer = screen->renderer;
+    SDL_SetRenderDrawColor(renderer, 25, 25, 25, 255);
+    SDL_RenderRect(renderer, &box);
+    SDL_SetRenderDrawColor(renderer, 255, 210, 55, 255);
+    for (unsigned i = 0; i < 2; ++i) {
+        box.x += 1;
+        box.y += 1;
+        box.w -= 2;
+        box.h -= 2;
+        SDL_RenderRect(renderer, &box);
+    }
+}
+
 // render the texture to the renderer
 //
 // Set the update_content_rect flag if the window or content size may have
@@ -348,6 +377,11 @@ sc_screen_render(struct sc_screen *screen, bool update_content_rect) {
 
     if (!ok) {
         LOGE("Could not render texture: %s", SDL_GetError());
+    }
+
+    if (screen->camera && !screen->is_icon_active
+            && SDL_GetTicks() < screen->focus_until) {
+        render_focus_point(screen);
     }
 
 end:
@@ -535,6 +569,7 @@ sc_screen_init(struct sc_screen *screen,
     screen->resize_pending = false;
     screen->window_shown = false;
     screen->paused = false;
+    screen->focus_until = 0;
     screen->resume_frame = NULL;
     screen->orientation = SC_ORIENTATION_0;
     screen->disconnected = false;
@@ -976,6 +1011,7 @@ sc_screen_set_orientation(struct sc_screen *screen,
     set_content_size(screen, new_content_size, true);
 
     screen->orientation = orientation;
+    screen->focus_until = 0;
     LOGI("Display orientation set to %s", sc_orientation_get_name(orientation));
 
     sc_screen_render(screen, true);

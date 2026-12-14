@@ -342,6 +342,36 @@ camera_zoom_out(struct sc_input_manager *im) {
 }
 
 static void
+camera_focus(struct sc_input_manager *im, enum sc_control_msg_type type) {
+    assert(im->controller && im->camera);
+    struct sc_control_msg msg = {.type = type};
+    if (!sc_controller_push_msg(im->controller, &msg)) {
+        LOGW("Could not adjust camera focus");
+    }
+}
+
+static void
+camera_focus_at(struct sc_input_manager *im, float x, float y) {
+    struct sc_screen *screen = im->screen;
+    if (!screen->video || !sc_screen_content_contains(screen, x, y)) {
+        return;
+    }
+
+    struct sc_control_msg msg = {
+        .type = SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_AT,
+        .camera_focus_at.position = {
+            .screen_size = screen->frame_size,
+            .point = sc_screen_convert_window_to_frame_coords(screen, x, y),
+        },
+    };
+    if (!sc_controller_push_msg(im->controller, &msg)) {
+        LOGW("Could not set camera focus point");
+        return;
+    }
+    sc_screen_show_focus_point(screen, x, y);
+}
+
+static void
 apply_orientation_transform(struct sc_input_manager *im,
                             enum sc_orientation transform) {
     struct sc_screen *screen = im->screen;
@@ -445,6 +475,23 @@ sc_input_manager_process_key(struct sc_input_manager *im,
             im->key_repeat = 0;
             im->last_keycode = sdl_keycode;
             im->last_mod = mod;
+        }
+    }
+
+    if (im->camera && control && !paused && !disconnected && down
+            && !(mod & (SC_SDL_SHORTCUT_MODS_MASK | SDL_KMOD_SHIFT))) {
+        switch (sdl_keycode) {
+            case SDLK_UP:
+                camera_focus(im, SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_NEARER);
+                return;
+            case SDLK_DOWN:
+                camera_focus(im, SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_FARTHER);
+                return;
+            case SDLK_A:
+                if (!repeat) {
+                    camera_focus(im, SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_AUTO);
+                }
+                return;
         }
     }
 
@@ -842,7 +889,19 @@ sc_input_manager_process_mouse_button(struct sc_input_manager *im,
     // some mouse events do not interact with the device, so process the event
     // even if control is disabled
 
-    if (im->camera || im->disconnected) {
+    if (im->disconnected) {
+        return;
+    }
+
+    if (im->camera) {
+        if (im->controller && !im->screen->paused
+                && event->type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            if (event->button == SDL_BUTTON_LEFT) {
+                camera_focus_at(im, event->x, event->y);
+            } else if (event->button == SDL_BUTTON_RIGHT) {
+                camera_focus(im, SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_AUTO);
+            }
+        }
         return;
     }
 
