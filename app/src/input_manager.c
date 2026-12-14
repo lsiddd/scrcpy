@@ -29,6 +29,7 @@ sc_input_manager_init(struct sc_input_manager *im,
     im->mp = params->mp;
     im->gp = params->gp;
     im->camera = params->camera;
+    im->camera_scroll = 0;
 
     im->mouse_bindings = params->mouse_bindings;
     im->legacy_paste = params->legacy_paste;
@@ -1008,11 +1009,28 @@ sc_input_manager_process_mouse_button(struct sc_input_manager *im,
 static void
 sc_input_manager_process_mouse_wheel(struct sc_input_manager *im,
                                      const SDL_MouseWheelEvent *event) {
-    if (im->camera || !im->mp || im->screen->paused || im->disconnected) {
+    if (im->screen->paused || im->disconnected) {
         return;
     }
 
-    if (!im->mp->ops->process_mouse_scroll) {
+    if (im->camera) {
+        if (!im->controller) {
+            return;
+        }
+
+        // Accumulate fractional trackpad events, at most one step per event.
+        im->camera_scroll += SDL_clamp(event->y, -1.f, 1.f);
+        if (im->camera_scroll >= 1.f) {
+            camera_zoom_in(im);
+            im->camera_scroll -= 1.f;
+        } else if (im->camera_scroll <= -1.f) {
+            camera_zoom_out(im);
+            im->camera_scroll += 1.f;
+        }
+        return;
+    }
+
+    if (!im->mp || !im->mp->ops->process_mouse_scroll) {
         // The mouse processor does not support scroll events
         return;
     }

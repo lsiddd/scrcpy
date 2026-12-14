@@ -1241,11 +1241,11 @@ static const struct sc_shortcut shortcuts[] = {
         .text = "Turn off the camera torch (camera mode only)",
     },
     {
-        .shortcuts = { "MOD+Up" },
+        .shortcuts = { "MOD+Up", "Scroll up" },
         .text = "Zoom camera in (camera mode only)",
     },
     {
-        .shortcuts = { "MOD+Down" },
+        .shortcuts = { "MOD+Down", "Scroll down" },
         .text = "Zoom camera out (camera mode only)",
     },
 };
