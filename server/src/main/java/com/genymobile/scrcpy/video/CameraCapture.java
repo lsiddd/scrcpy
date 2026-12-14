@@ -2,8 +2,10 @@ package com.genymobile.scrcpy.video;
 
 import com.genymobile.scrcpy.AndroidVersions;
 import com.genymobile.scrcpy.Options;
+import com.genymobile.scrcpy.control.PositionMapper;
 import com.genymobile.scrcpy.model.ConfigurationException;
 import com.genymobile.scrcpy.model.Orientation;
+import com.genymobile.scrcpy.model.Position;
 import com.genymobile.scrcpy.model.Size;
 import com.genymobile.scrcpy.opengl.AffineOpenGLFilter;
 import com.genymobile.scrcpy.opengl.OpenGLFilter;
@@ -25,6 +27,7 @@ import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureFailure;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.TotalCaptureResult;
 import android.hardware.camera2.params.OutputConfiguration;
 import android.hardware.camera2.params.SessionConfiguration;
 import android.hardware.camera2.params.StreamConfigurationMap;
@@ -89,6 +92,7 @@ public class CameraCapture extends SurfaceCapture {
     private boolean started;
     private CaptureRequest.Builder requestBuilder;
     private CameraCaptureSession currentSession;
+    private CameraFocus focus;
 
     public CameraCapture(Options options) {
         this.explicitCameraId = options.getCameraId();
@@ -312,8 +316,9 @@ public class CameraCapture extends SurfaceCapture {
                 }
 
                 CameraManager cameraManager = ServiceManager.getCameraManager();
+                CameraCharacteristics characteristics = null;
                 try {
-                    CameraCharacteristics characteristics = cameraManager.getCameraCharacteristics(cameraId);
+                    characteristics = cameraManager.getCameraCharacteristics(cameraId);
                     zoomRange = characteristics.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
                 } catch (CameraAccessException e) {
                     Ln.w("Could not get camera characteristics");
@@ -322,6 +327,10 @@ public class CameraCapture extends SurfaceCapture {
                 try {
                     requestBuilder = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
                     requestBuilder.addTarget(captureSurface);
+                    if (characteristics != null && !highSpeed) {
+                        PositionMapper mapper = PositionMapper.create(videoSize, transform, captureSize);
+                        focus = new CameraFocus(characteristics, requestBuilder, mapper, captureSize);
+                    }
 
                     if (fps > 0) {
                         requestBuilder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<>(fps, fps));
@@ -375,6 +384,7 @@ public class CameraCapture extends SurfaceCapture {
                 }
             }
             currentSession = null;
+            focus = null;
             requestBuilder = null;
             started = false;
         });
@@ -473,8 +483,10 @@ public class CameraCapture extends SurfaceCapture {
     private void setRepeatingRequest(CameraCaptureSession session, CaptureRequest request) throws CameraAccessException {
         CameraCaptureSession.CaptureCallback callback = new CameraCaptureSession.CaptureCallback() {
             @Override
-            public void onCaptureStarted(CameraCaptureSession session, CaptureRequest request, long timestamp, long frameNumber) {
-                // Called for each frame captured, do nothing
+            public void onCaptureCompleted(CameraCaptureSession session, CaptureRequest request, TotalCaptureResult result) {
+                if (session == currentSession && focus != null) {
+                    focus.onCaptureCompleted(result);
+                }
             }
 
             @Override
@@ -503,6 +515,56 @@ public class CameraCapture extends SurfaceCapture {
 
     private synchronized Handler getCameraHandler() {
         return cameraHandler;
+    }
+
+    public void focusAt(Position position) {
+        updateFocus(f -> f.focusAt(position), true);
+    }
+
+    public void resetFocus() {
+        updateFocus(CameraFocus::reset, false);
+    }
+
+    public void moveFocus(boolean nearer) {
+        updateFocus(f -> f.move(nearer), false);
+    }
+
+    @FunctionalInterface
+    private interface FocusUpdate {
+        boolean apply(CameraFocus focus);
+    }
+
+    private void updateFocus(FocusUpdate change, boolean trigger) {
+        Handler handler = getCameraHandler();
+        if (handler == null) {
+            return;
+        }
+        handler.post(() -> {
+            assertCameraThread();
+            if (currentSession == null || focus == null) {
+                Ln.w("Focus control unavailable for this camera session");
+                return;
+            }
+            try {
+                if (!change.apply(focus)) {
+                    return;
+                }
+                if (trigger) {
+                    // Release the previous AF lock. Never repeat a trigger on every frame.
+                    try {
+                        requestBuilder.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL);
+                        currentSession.capture(requestBuilder.build(), null, cameraHandler);
+                        requestBuilder.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START);
+                        currentSession.capture(requestBuilder.build(), null, cameraHandler);
+                    } finally {
+                        requestBuilder.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
+                    }
+                }
+                setRepeatingRequest(currentSession, requestBuilder.build());
+            } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
+                Ln.e("Could not change camera focus", e);
+            }
+        });
     }
 
     public void setTorchEnabled(boolean enabled) {
