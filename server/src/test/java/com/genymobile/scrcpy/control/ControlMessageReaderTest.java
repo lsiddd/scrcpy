@@ -1,5 +1,7 @@
 package com.genymobile.scrcpy.control;
 
+import com.genymobile.scrcpy.model.Position;
+
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import org.junit.Assert;
@@ -438,6 +440,24 @@ public class ControlMessageReaderTest {
         Assert.assertTrue(event.getOn());
 
         Assert.assertEquals(-1, bis.read()); // EOS
+    }
+
+    @Test
+    public void testParseCameraFocus() throws IOException {
+        byte[] packet = {23, 0, 0, 3, (byte) 0xc0, 0, 0, 2, 0x1c, 7, (byte) 0x80, 4, 0x38, 24, 25, 26};
+        ControlMessageReader reader = new ControlMessageReader(new ByteArrayInputStream(packet));
+        ControlMessage event = reader.read();
+        Assert.assertEquals(ControlMessage.TYPE_CAMERA_FOCUS_AT, event.getType());
+        Assert.assertEquals(new Position(960, 540, 1920, 1080), event.getPosition());
+        Assert.assertEquals(ControlMessage.TYPE_CAMERA_FOCUS_AUTO, reader.read().getType());
+        Assert.assertEquals(ControlMessage.TYPE_CAMERA_FOCUS_NEARER, reader.read().getType());
+        Assert.assertEquals(ControlMessage.TYPE_CAMERA_FOCUS_FARTHER, reader.read().getType());
+    }
+
+    @Test(expected = EOFException.class)
+    public void testParseTruncatedCameraFocus() throws IOException {
+        byte[] packet = {ControlMessage.TYPE_CAMERA_FOCUS_AT, 0, 1};
+        new ControlMessageReader(new ByteArrayInputStream(packet)).read();
     }
 
     @Test

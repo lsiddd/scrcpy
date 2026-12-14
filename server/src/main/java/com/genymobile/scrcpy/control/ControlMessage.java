@@ -30,6 +30,10 @@ public final class ControlMessage {
     public static final int TYPE_CAMERA_ZOOM_OUT = 20;
     public static final int TYPE_RESIZE_DISPLAY = 21;
     public static final int TYPE_SCAN_FILE = 22;
+    public static final int TYPE_CAMERA_FOCUS_AT = 23;
+    public static final int TYPE_CAMERA_FOCUS_AUTO = 24;
+    public static final int TYPE_CAMERA_FOCUS_NEARER = 25;
+    public static final int TYPE_CAMERA_FOCUS_FARTHER = 26;
 
     public static final long SEQUENCE_INVALID = 0;
 
@@ -170,6 +174,13 @@ public final class ControlMessage {
         ControlMessage msg = new ControlMessage();
         msg.type = TYPE_START_APP;
         msg.text = name;
+        return msg;
+    }
+
+    public static ControlMessage createCameraFocusAt(Position position) {
+        ControlMessage msg = new ControlMessage();
+        msg.type = TYPE_CAMERA_FOCUS_AT;
+        msg.position = position;
         return msg;
     }
 
