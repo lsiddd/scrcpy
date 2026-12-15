@@ -193,6 +193,17 @@ or down over it with the mouse wheel or trackpad.
 These controls require a control connection (omit `--no-control`).
 
 
+## Focus
+
+Left-click a subject in the preview to run autofocus once and hold the result.
+Right-click or press <kbd>a</kbd> to restore the camera's default focus mode
+(usually continuous autofocus).
+
+Point focus requires support for autofocus regions and single-shot autofocus.
+Focus controls require a preview and a control connection. They are unavailable
+in high-speed mode. Use matching client and server builds.
+
+
 ## Webcam
 
 Combined with the [V4L2](v4l2.md) feature on Linux, the Android device camera

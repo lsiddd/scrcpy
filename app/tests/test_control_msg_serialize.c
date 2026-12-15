@@ -495,6 +495,30 @@ static void test_serialize_camera_zoom_out(void) {
     assert(!memcmp(buf, expected, sizeof(expected)));
 }
 
+static void test_serialize_camera_focus(void) {
+    struct sc_control_msg msg = {
+        .type = SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_AT,
+        .camera_focus_at.position = {
+            .point = {960, 540},
+            .screen_size = {1920, 1080},
+        },
+    };
+
+    uint8_t buf[SC_CONTROL_MSG_MAX_SIZE];
+    size_t size = sc_control_msg_serialize(&msg, buf);
+    const uint8_t expected[] = {
+        23,
+        0x00, 0x00, 0x03, 0xc0,
+        0x00, 0x00, 0x02, 0x1c,
+        0x07, 0x80, 0x04, 0x38,
+    };
+    assert(size == sizeof(expected));
+    assert(!memcmp(buf, expected, sizeof(expected)));
+
+    msg.type = SC_CONTROL_MSG_TYPE_CAMERA_RESET_FOCUS;
+    assert(sc_control_msg_serialize(&msg, buf) == 1 && buf[0] == 24);
+}
+
 static void test_serialize_resize_display(void) {
     struct sc_control_msg msg = {
         .type = SC_CONTROL_MSG_TYPE_RESIZE_DISPLAY,
@@ -564,6 +588,7 @@ int main(int argc, char *argv[]) {
     test_serialize_camera_set_torch();
     test_serialize_camera_zoom_in();
     test_serialize_camera_zoom_out();
+    test_serialize_camera_focus();
     test_serialize_resize_display();
     test_serialize_scan_file();
     return 0;

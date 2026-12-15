@@ -283,7 +283,7 @@ if get_option('buildtype') == 'debug'
                             objects: input_objects,
                             include_directories: src_dir,
                             dependencies: dependencies)
-    test('test_input_manager', input_test)
+    test('test_input_manager', input_test, env: ['SDL_VIDEO_DRIVER=dummy'])
 
     tests = [
         ['test_adb_parser', [

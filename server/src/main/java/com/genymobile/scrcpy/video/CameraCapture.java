@@ -2,8 +2,10 @@ package com.genymobile.scrcpy.video;
 
 import com.genymobile.scrcpy.AndroidVersions;
 import com.genymobile.scrcpy.Options;
+import com.genymobile.scrcpy.control.PositionMapper;
 import com.genymobile.scrcpy.model.ConfigurationException;
 import com.genymobile.scrcpy.model.Orientation;
+import com.genymobile.scrcpy.model.Position;
 import com.genymobile.scrcpy.model.Size;
 import com.genymobile.scrcpy.opengl.AffineOpenGLFilter;
 import com.genymobile.scrcpy.opengl.OpenGLFilter;
@@ -89,6 +91,8 @@ public class CameraCapture extends SurfaceCapture {
     private boolean started;
     private CaptureRequest.Builder requestBuilder;
     private CameraCaptureSession currentSession;
+    private CameraFocus cameraFocus;
+    private boolean pointFocus;
 
     public CameraCapture(Options options) {
         this.explicitCameraId = options.getCameraId();
@@ -311,9 +315,10 @@ public class CameraCapture extends SurfaceCapture {
                     return;
                 }
 
+                CameraCharacteristics characteristics = null;
                 CameraManager cameraManager = ServiceManager.getCameraManager();
                 try {
-                    CameraCharacteristics characteristics = cameraManager.getCameraCharacteristics(cameraId);
+                    characteristics = cameraManager.getCameraCharacteristics(cameraId);
                     zoomRange = characteristics.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
                 } catch (CameraAccessException e) {
                     Ln.w("Could not get camera characteristics");
@@ -322,6 +327,10 @@ public class CameraCapture extends SurfaceCapture {
                 try {
                     requestBuilder = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
                     requestBuilder.addTarget(captureSurface);
+                    if (characteristics != null && !highSpeed) {
+                        PositionMapper mapper = PositionMapper.create(videoSize, transform, captureSize);
+                        cameraFocus = new CameraFocus(characteristics, requestBuilder, mapper, captureSize);
+                    }
 
                     if (fps > 0) {
                         requestBuilder.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<>(fps, fps));
@@ -375,6 +384,8 @@ public class CameraCapture extends SurfaceCapture {
                 }
             }
             currentSession = null;
+            cameraFocus = null;
+            pointFocus = false;
             requestBuilder = null;
             started = false;
         });
@@ -503,6 +514,75 @@ public class CameraCapture extends SurfaceCapture {
 
     private synchronized Handler getCameraHandler() {
         return cameraHandler;
+    }
+
+    public void focusAt(Position position) {
+        updateFocus(f -> f.focusAt(position), true);
+    }
+
+    public void resetFocus() {
+        updateFocus(CameraFocus::reset, false);
+    }
+
+    @FunctionalInterface
+    private interface FocusUpdate {
+        boolean apply(CameraFocus focus);
+    }
+
+    private void triggerFocus(int trigger) throws CameraAccessException {
+        // Never repeat an AF trigger on every frame.
+        requestBuilder.set(CaptureRequest.CONTROL_AF_TRIGGER, trigger);
+        try {
+            currentSession.capture(requestBuilder.build(), null, cameraHandler);
+        } finally {
+            requestBuilder.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
+        }
+    }
+
+    private void submitFocus(boolean cancel, boolean trigger) throws CameraAccessException {
+        if (cancel) {
+            triggerFocus(CaptureRequest.CONTROL_AF_TRIGGER_CANCEL);
+        }
+        if (trigger) {
+            triggerFocus(CaptureRequest.CONTROL_AF_TRIGGER_START);
+        }
+        setRepeatingRequest(currentSession, requestBuilder.build());
+    }
+
+    private void updateFocus(FocusUpdate change, boolean trigger) {
+        Handler handler = getCameraHandler();
+        if (handler == null) {
+            return;
+        }
+        handler.post(() -> {
+            assertCameraThread();
+            if (currentSession == null || cameraFocus == null) {
+                Ln.w("Focus control unavailable for this camera session");
+                return;
+            }
+
+            CaptureRequest previous = requestBuilder.build();
+            try {
+                if (!change.apply(cameraFocus)) {
+                    return;
+                }
+                submitFocus(trigger || pointFocus, trigger);
+                pointFocus = trigger;
+                if (!trigger) {
+                    Ln.i("Restored default camera focus");
+                }
+            } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
+                Ln.e("Could not change camera focus", e);
+                // Zoom and torch share the builder. Do not replay a rejected focus change.
+                try {
+                    cameraFocus.restore(previous);
+                    // A trigger may already have reached the lens. Try to reacquire the previous point.
+                    submitFocus(trigger || pointFocus, pointFocus);
+                } catch (CameraAccessException | IllegalStateException | IllegalArgumentException restoreError) {
+                    Ln.e("Could not restore camera focus", restoreError);
+                }
+            }
+        });
     }
 
     public void setTorchEnabled(boolean enabled) {

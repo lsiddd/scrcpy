@@ -436,6 +436,12 @@ public class Controller implements AsyncProcessor, VirtualDisplayListener {
                 case ControlMessage.TYPE_CAMERA_ZOOM_OUT:
                     cameraCapture.zoomOut();
                     return true;
+                case ControlMessage.TYPE_CAMERA_FOCUS_AT:
+                    cameraCapture.focusAt(msg.getPosition());
+                    return true;
+                case ControlMessage.TYPE_CAMERA_RESET_FOCUS:
+                    cameraCapture.resetFocus();
+                    return true;
                 default:
                     // fall through
             }

@@ -185,6 +185,9 @@ sc_control_msg_serialize(const struct sc_control_msg *msg, uint8_t *buf) {
         case SC_CONTROL_MSG_TYPE_CAMERA_SET_TORCH:
             buf[1] = msg->camera_set_torch.on ? 1 : 0;
             return 2;
+        case SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_AT:
+            write_position(&buf[1], &msg->camera_focus_at.position);
+            return 13;
         case SC_CONTROL_MSG_TYPE_RESIZE_DISPLAY:
             sc_write16be(&buf[1], msg->resize_display.width);
             sc_write16be(&buf[3], msg->resize_display.height);
@@ -202,6 +205,7 @@ sc_control_msg_serialize(const struct sc_control_msg *msg, uint8_t *buf) {
         case SC_CONTROL_MSG_TYPE_RESET_VIDEO:
         case SC_CONTROL_MSG_TYPE_CAMERA_ZOOM_IN:
         case SC_CONTROL_MSG_TYPE_CAMERA_ZOOM_OUT:
+        case SC_CONTROL_MSG_TYPE_CAMERA_RESET_FOCUS:
             // no additional data
             return 1;
         default:
@@ -345,6 +349,14 @@ sc_control_msg_log(const struct sc_control_msg *msg) {
             break;
         case SC_CONTROL_MSG_TYPE_CAMERA_ZOOM_OUT:
             LOG_CMSG("camera zoom out");
+            break;
+        case SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_AT:
+            LOG_CMSG("camera focus at (%" PRId32 ", %" PRId32 ")",
+                     msg->camera_focus_at.position.point.x,
+                     msg->camera_focus_at.position.point.y);
+            break;
+        case SC_CONTROL_MSG_TYPE_CAMERA_RESET_FOCUS:
+            LOG_CMSG("camera reset focus");
             break;
         case SC_CONTROL_MSG_TYPE_SCAN_FILE:
             LOG_CMSG("scan file \"%s\"", msg->scan_file.path);

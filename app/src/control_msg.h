@@ -50,6 +50,8 @@ enum sc_control_msg_type {
     SC_CONTROL_MSG_TYPE_CAMERA_ZOOM_OUT,
     SC_CONTROL_MSG_TYPE_RESIZE_DISPLAY,
     SC_CONTROL_MSG_TYPE_SCAN_FILE,
+    SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_AT,
+    SC_CONTROL_MSG_TYPE_CAMERA_RESET_FOCUS,
 };
 
 enum sc_copy_key {
@@ -121,6 +123,9 @@ struct sc_control_msg {
         struct {
             bool on;
         } camera_set_torch;
+        struct {
+            struct sc_position position;
+        } camera_focus_at;
         struct {
             uint16_t width;
             uint16_t height;

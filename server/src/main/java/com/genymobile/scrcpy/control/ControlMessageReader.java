@@ -49,6 +49,7 @@ public class ControlMessageReader {
             case ControlMessage.TYPE_RESET_VIDEO:
             case ControlMessage.TYPE_CAMERA_ZOOM_IN:
             case ControlMessage.TYPE_CAMERA_ZOOM_OUT:
+            case ControlMessage.TYPE_CAMERA_RESET_FOCUS:
                 return ControlMessage.createEmpty(type);
             case ControlMessage.TYPE_UHID_CREATE:
                 return parseUhidCreate();
@@ -58,6 +59,8 @@ public class ControlMessageReader {
                 return parseUhidDestroy();
             case ControlMessage.TYPE_START_APP:
                 return parseStartApp();
+            case ControlMessage.TYPE_CAMERA_FOCUS_AT:
+                return ControlMessage.createCameraFocusAt(parsePosition());
             case ControlMessage.TYPE_CAMERA_SET_TORCH:
                 return parseCameraSetTorch();
             case ControlMessage.TYPE_RESIZE_DISPLAY:
