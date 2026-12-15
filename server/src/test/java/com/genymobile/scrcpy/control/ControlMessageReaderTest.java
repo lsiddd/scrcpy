@@ -444,12 +444,14 @@ public class ControlMessageReaderTest {
 
     @Test
     public void testParseCameraFocus() throws IOException {
-        byte[] packet = {23, 0, 0, 3, (byte) 0xc0, 0, 0, 2, 0x1c, 7, (byte) 0x80, 4, 0x38, 24};
+        byte[] packet = {23, 0, 0, 3, (byte) 0xc0, 0, 0, 2, 0x1c, 7, (byte) 0x80, 4, 0x38, 24, 25, 26};
         ControlMessageReader reader = new ControlMessageReader(new ByteArrayInputStream(packet));
         ControlMessage event = reader.read();
         Assert.assertEquals(ControlMessage.TYPE_CAMERA_FOCUS_AT, event.getType());
         Assert.assertEquals(new Position(960, 540, 1920, 1080), event.getPosition());
         Assert.assertEquals(ControlMessage.TYPE_CAMERA_RESET_FOCUS, reader.read().getType());
+        Assert.assertEquals(ControlMessage.TYPE_CAMERA_FOCUS_NEARER, reader.read().getType());
+        Assert.assertEquals(ControlMessage.TYPE_CAMERA_FOCUS_FARTHER, reader.read().getType());
     }
 
     @Test(expected = EOFException.class)

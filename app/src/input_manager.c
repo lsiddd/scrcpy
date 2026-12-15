@@ -484,6 +484,12 @@ sc_input_manager_process_key(struct sc_input_manager *im,
             && !paused && !disconnected
             && !(mod & (SC_SDL_SHORTCUT_MODS_MASK | SDL_KMOD_SHIFT))) {
         switch (sdl_keycode) {
+            case SDLK_UP:
+                camera_focus(im, SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_NEARER);
+                return;
+            case SDLK_DOWN:
+                camera_focus(im, SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_FARTHER);
+                return;
             case SDLK_A:
                 if (!repeat) {
                     camera_focus(im, SC_CONTROL_MSG_TYPE_CAMERA_RESET_FOCUS);

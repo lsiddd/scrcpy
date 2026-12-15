@@ -199,6 +199,12 @@ Left-click a subject in the preview to run autofocus once and hold the result.
 Right-click or press <kbd>a</kbd> to restore the camera's default focus mode
 (usually continuous autofocus).
 
+For manual focus, press <kbd>↑</kbd> to focus nearer or <kbd>↓</kbd> to focus
+farther. Hold either key to repeat. Each step covers 1/50 of the camera's
+focus distance range. Hold <kbd>MOD</kbd> with the arrows to zoom instead.
+
+Manual focus requires an adjustable lens, manual sensor control and a reported
+focus distance. Until the camera reports a distance, the arrows have no effect.
 Point focus requires support for autofocus regions and single-shot autofocus.
 Focus controls require a preview and a control connection. They are unavailable
 in high-speed mode. Use matching client and server builds.

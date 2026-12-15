@@ -1257,6 +1257,10 @@ static const struct sc_shortcut shortcuts[] = {
         .shortcuts = { "Right-click", "a" },
         .text = "Restore default focus (camera mode only)",
     },
+    {
+        .shortcuts = { "Up", "Down" },
+        .text = "Focus nearer or farther manually (camera mode only)",
+    },
 };
 
 static const struct sc_envvar envvars[] = {

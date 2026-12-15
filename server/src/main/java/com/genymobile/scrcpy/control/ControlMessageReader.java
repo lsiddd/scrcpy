@@ -50,6 +50,8 @@ public class ControlMessageReader {
             case ControlMessage.TYPE_CAMERA_ZOOM_IN:
             case ControlMessage.TYPE_CAMERA_ZOOM_OUT:
             case ControlMessage.TYPE_CAMERA_RESET_FOCUS:
+            case ControlMessage.TYPE_CAMERA_FOCUS_NEARER:
+            case ControlMessage.TYPE_CAMERA_FOCUS_FARTHER:
                 return ControlMessage.createEmpty(type);
             case ControlMessage.TYPE_UHID_CREATE:
                 return parseUhidCreate();

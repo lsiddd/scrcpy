@@ -27,6 +27,7 @@ import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureFailure;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.TotalCaptureResult;
 import android.hardware.camera2.params.OutputConfiguration;
 import android.hardware.camera2.params.SessionConfiguration;
 import android.hardware.camera2.params.StreamConfigurationMap;
@@ -92,7 +93,14 @@ public class CameraCapture extends SurfaceCapture {
     private CaptureRequest.Builder requestBuilder;
     private CameraCaptureSession currentSession;
     private CameraFocus cameraFocus;
-    private boolean pointFocus;
+    private CaptureRequest repeatingRequest;
+    private FocusMode focusMode = FocusMode.DEFAULT;
+
+    private enum FocusMode {
+        DEFAULT,
+        POINT,
+        MANUAL,
+    }
 
     public CameraCapture(Options options) {
         this.explicitCameraId = options.getCameraId();
@@ -385,7 +393,8 @@ public class CameraCapture extends SurfaceCapture {
             }
             currentSession = null;
             cameraFocus = null;
-            pointFocus = false;
+            repeatingRequest = null;
+            focusMode = FocusMode.DEFAULT;
             requestBuilder = null;
             started = false;
         });
@@ -484,8 +493,11 @@ public class CameraCapture extends SurfaceCapture {
     private void setRepeatingRequest(CameraCaptureSession session, CaptureRequest request) throws CameraAccessException {
         CameraCaptureSession.CaptureCallback callback = new CameraCaptureSession.CaptureCallback() {
             @Override
-            public void onCaptureStarted(CameraCaptureSession session, CaptureRequest request, long timestamp, long frameNumber) {
-                // Called for each frame captured, do nothing
+            public void onCaptureCompleted(CameraCaptureSession session, CaptureRequest request, TotalCaptureResult result) {
+                // Ignore results from earlier requests and manual steps still in flight.
+                if (session == currentSession && request == repeatingRequest && cameraFocus != null && focusMode != FocusMode.MANUAL) {
+                    cameraFocus.onCaptureCompleted(result);
+                }
             }
 
             @Override
@@ -500,6 +512,7 @@ public class CameraCapture extends SurfaceCapture {
             highSpeedSession.setRepeatingBurst(requests, callback, cameraHandler);
         } else {
             session.setRepeatingRequest(request, callback, cameraHandler);
+            repeatingRequest = request;
         }
     }
 
@@ -517,11 +530,15 @@ public class CameraCapture extends SurfaceCapture {
     }
 
     public void focusAt(Position position) {
-        updateFocus(f -> f.focusAt(position), true);
+        updateFocus(f -> f.focusAt(position), FocusMode.POINT);
     }
 
     public void resetFocus() {
-        updateFocus(CameraFocus::reset, false);
+        updateFocus(CameraFocus::reset, FocusMode.DEFAULT);
+    }
+
+    public void moveFocus(boolean nearer) {
+        updateFocus(f -> f.move(nearer), FocusMode.MANUAL);
     }
 
     @FunctionalInterface
@@ -549,7 +566,7 @@ public class CameraCapture extends SurfaceCapture {
         setRepeatingRequest(currentSession, requestBuilder.build());
     }
 
-    private void updateFocus(FocusUpdate change, boolean trigger) {
+    private void updateFocus(FocusUpdate change, FocusMode mode) {
         Handler handler = getCameraHandler();
         if (handler == null) {
             return;
@@ -561,23 +578,24 @@ public class CameraCapture extends SurfaceCapture {
                 return;
             }
 
-            CaptureRequest previous = requestBuilder.build();
+            boolean cancel = mode == FocusMode.POINT || focusMode == FocusMode.POINT;
             try {
                 if (!change.apply(cameraFocus)) {
                     return;
                 }
-                submitFocus(trigger || pointFocus, trigger);
-                pointFocus = trigger;
-                if (!trigger) {
+                submitFocus(cancel, mode == FocusMode.POINT);
+                focusMode = mode;
+                cameraFocus.onFocusApplied(mode == FocusMode.MANUAL ? repeatingRequest.get(CaptureRequest.LENS_FOCUS_DISTANCE) : null);
+                if (mode == FocusMode.DEFAULT) {
                     Ln.i("Restored default camera focus");
                 }
             } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
                 Ln.e("Could not change camera focus", e);
                 // Zoom and torch share the builder. Do not replay a rejected focus change.
                 try {
-                    cameraFocus.restore(previous);
+                    cameraFocus.restore(repeatingRequest);
                     // A trigger may already have reached the lens. Try to reacquire the previous point.
-                    submitFocus(trigger || pointFocus, pointFocus);
+                    submitFocus(cancel, focusMode == FocusMode.POINT);
                 } catch (CameraAccessException | IllegalStateException | IllegalArgumentException restoreError) {
                     Ln.e("Could not restore camera focus", restoreError);
                 }

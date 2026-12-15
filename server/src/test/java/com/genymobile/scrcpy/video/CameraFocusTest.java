@@ -7,6 +7,8 @@ import com.genymobile.scrcpy.model.Position;
 import com.genymobile.scrcpy.model.Size;
 import com.genymobile.scrcpy.util.AffineMatrix;
 
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CaptureRequest;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -60,5 +62,26 @@ public class CameraFocusTest {
         Assert.assertNull(CameraFocus.mapPosition(mapper, new Position(-100, 270, 960, 540), STREAM, SENSOR));
         Assert.assertNull(CameraFocus.mapPosition(mapper, new Position(960, 541, 960, 540), STREAM, SENSOR));
         Assert.assertEquals(new Point(2040, 1530), CameraFocus.mapPosition(mapper, new Position(480, 270, 960, 540), STREAM, SENSOR));
+    }
+
+    @Test
+    public void testManualFocusSupport() {
+        int[] off = {CaptureRequest.CONTROL_AF_MODE_OFF};
+        int[] manual = {CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR};
+        Assert.assertEquals(10f, CameraFocus.getMaxDistance(off, manual, true, 10f), 0f);
+        Assert.assertEquals(0f, CameraFocus.getMaxDistance(off, manual, false, 10f), 0f);
+        Assert.assertEquals(0f, CameraFocus.getMaxDistance(off, manual, true, 0f), 0f);
+        Assert.assertEquals(0f, CameraFocus.getMaxDistance(off, manual, true, null), 0f);
+        Assert.assertEquals(0f, CameraFocus.getMaxDistance(off, new int[0], true, 10f), 0f);
+        Assert.assertEquals(0f, CameraFocus.getMaxDistance(new int[0], manual, true, 10f), 0f);
+    }
+
+    @Test
+    public void testManualFocusLimits() {
+        Assert.assertNull(CameraFocus.step(null, 10f, true));
+        Assert.assertEquals(0f, CameraFocus.step(0f, 10f, false), 0f);
+        Assert.assertEquals(10f, CameraFocus.step(9.99f, 10f, true), 0f);
+        Assert.assertEquals(4.2f, CameraFocus.step(4f, 10f, true), 0.001f);
+        Assert.assertEquals(3.8f, CameraFocus.step(4f, 10f, false), 0.001f);
     }
 }

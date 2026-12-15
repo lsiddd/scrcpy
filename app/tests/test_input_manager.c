@@ -119,6 +119,17 @@ main(void) {
 
     test_focus_click(&screen, &controller);
 
+    press(im, SDLK_UP, 0, false);
+    expect_msg(&controller, SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_NEARER);
+    press(im, SDLK_DOWN, 0, true);
+    expect_msg(&controller, SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_FARTHER);
+    press(im, SDLK_UP, SDL_KMOD_LALT, false);
+    expect_msg(&controller, SC_CONTROL_MSG_TYPE_CAMERA_ZOOM_IN);
+    press(im, SDLK_DOWN, SDL_KMOD_LALT, false);
+    expect_msg(&controller, SC_CONTROL_MSG_TYPE_CAMERA_ZOOM_OUT);
+    press(im, SDLK_UP, SDL_KMOD_LSHIFT, false);
+    assert(sc_vecdeque_is_empty(&controller.queue));
+
     SDL_Event reset = {
         .button = {
             .type = SDL_EVENT_MOUSE_BUTTON_DOWN,
@@ -132,6 +143,7 @@ main(void) {
     press(im, SDLK_A, 0, true);
     press(im, SDLK_A, SDL_KMOD_LSHIFT, false);
     im->camera_high_speed = true;
+    press(im, SDLK_UP, 0, false);
     press(im, SDLK_A, 0, false);
     sc_input_manager_handle_event(im, &reset);
     im->camera_high_speed = false;

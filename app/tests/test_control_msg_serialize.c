@@ -517,6 +517,10 @@ static void test_serialize_camera_focus(void) {
 
     msg.type = SC_CONTROL_MSG_TYPE_CAMERA_RESET_FOCUS;
     assert(sc_control_msg_serialize(&msg, buf) == 1 && buf[0] == 24);
+    msg.type = SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_NEARER;
+    assert(sc_control_msg_serialize(&msg, buf) == 1 && buf[0] == 25);
+    msg.type = SC_CONTROL_MSG_TYPE_CAMERA_FOCUS_FARTHER;
+    assert(sc_control_msg_serialize(&msg, buf) == 1 && buf[0] == 26);
 }
 
 static void test_serialize_resize_display(void) {
