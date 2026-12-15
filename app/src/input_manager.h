@@ -25,6 +25,7 @@ struct sc_input_manager {
     struct sc_gamepad_processor *gp;
 
     bool camera;
+    float camera_scroll;
 
     struct sc_mouse_bindings mouse_bindings;
     bool legacy_paste;

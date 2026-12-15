@@ -1,5 +1,6 @@
+main_src = ['src/main.c']
+
 src = [
-    'src/main.c',
     'src/adb/adb.c',
     'src/adb/adb_device.c',
     'src/adb/adb_parser.c',
@@ -86,8 +87,8 @@ if host_machine.system() == 'windows'
         'src/util/command.c',
         'src/sys/win/file.c',
         'src/sys/win/process.c',
-        windows.compile_resources('scrcpy-windows.rc'),
     ]
+    main_src += windows.compile_resources('scrcpy-windows.rc')
     feature_test_macros += [
         '-D_WIN32_WINNT=0x0600',
         '-DWINVER=0x0600',
@@ -235,11 +236,11 @@ configure_file(configuration: conf, output: 'config.h')
 
 src_dir = include_directories('src')
 
-executable('scrcpy', src,
-           dependencies: dependencies,
-           include_directories: src_dir,
-           install: true,
-           c_args: [])
+client = executable('scrcpy', main_src, src,
+                    dependencies: dependencies,
+                    include_directories: src_dir,
+                    install: true,
+                    c_args: [])
 
 # <https://mesonbuild.com/Builtin-options.html#directories>
 datadir = get_option('datadir') # by default 'share'
@@ -268,6 +269,22 @@ endif
 
 # do not build tests in release (assertions would not be executed at all)
 if get_option('buildtype') == 'debug'
+    # Unity builds may combine main() and other sources into one object.
+    unity = get_option('unity')
+    if unity == 'on' or (unity == 'subprojects' and meson.is_subproject())
+        input_sources = src
+        input_objects = []
+    else
+        input_sources = []
+        input_objects = client.extract_objects(src)
+    endif
+    input_test = executable('test_input_manager', 'tests/test_input_manager.c',
+                            input_sources,
+                            objects: input_objects,
+                            include_directories: src_dir,
+                            dependencies: dependencies)
+    test('test_input_manager', input_test)
+
     tests = [
         ['test_adb_parser', [
             'tests/test_adb_parser.c',

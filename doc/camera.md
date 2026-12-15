@@ -186,8 +186,11 @@ The camera zoom can be set with `--camera-zoom`:
 scrcpy --video-source=camera --camera-zoom=1.5
 ```
 
-It can also be adjusted dynamically using <kbd>MOD</kbd>+<kbd>↑</kbd> _(up)_ and
-<kbd>MOD</kbd>+<kbd>↓</kbd> _(down)_.
+To zoom in or out while streaming, press <kbd>MOD</kbd>+<kbd>↑</kbd> or
+<kbd>MOD</kbd>+<kbd>↓</kbd>. If the preview is visible, you can also scroll up
+or down over it with the mouse wheel or trackpad.
+
+These controls require a control connection (omit `--no-control`).
 
 
 ## Webcam
