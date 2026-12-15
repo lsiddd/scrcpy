@@ -196,6 +196,9 @@ These controls require a control connection (omit `--no-control`).
 ## Focus
 
 Left-click a subject in the preview to run autofocus once and hold the result.
+A yellow square briefly marks the requested point in the preview. It does
+not indicate whether the camera succeeded in focusing.
+
 Right-click or press <kbd>a</kbd> to restore the camera's default focus mode
 (usually continuous autofocus).
 

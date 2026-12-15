@@ -276,6 +276,26 @@ sc_screen_update_content_rect(struct sc_screen *screen) {
                          &screen->rect);
 }
 
+static void
+render_focus_point(struct sc_screen *screen) {
+    const SDL_FRect *r = &screen->rect;
+    float x = r->x + screen->focus_point.x * r->w;
+    float y = r->y + screen->focus_point.y * r->h;
+    float size = SDL_max(6.f, SDL_min(r->w, r->h) / 8);
+    SDL_FRect box = {x - size / 2, y - size / 2, size, size};
+    SDL_Renderer *renderer = screen->renderer;
+    SDL_SetRenderDrawColor(renderer, 25, 25, 25, 255);
+    SDL_RenderRect(renderer, &box);
+    SDL_SetRenderDrawColor(renderer, 255, 210, 55, 255);
+    for (unsigned i = 0; i < 2; ++i) {
+        box.x += 1;
+        box.y += 1;
+        box.w -= 2;
+        box.h -= 2;
+        SDL_RenderRect(renderer, &box);
+    }
+}
+
 // render the texture to the renderer
 //
 // Set the update_content_rect flag if the window or content size may have
@@ -350,8 +370,56 @@ sc_screen_render(struct sc_screen *screen, bool update_content_rect) {
         LOGE("Could not render texture: %s", SDL_GetError());
     }
 
+    if (screen->focus_timer && !screen->is_icon_active) {
+        render_focus_point(screen);
+    }
+
 end:
     sc_sdl_render_present(renderer);
+}
+
+static uint32_t SDLCALL
+on_focus_timeout(void *userdata, SDL_TimerID id, uint32_t interval) {
+    (void) userdata;
+    (void) interval;
+    // Only the main thread touches the screen. A newer click may have
+    // replaced this timer by the time the event is handled.
+    sc_push_event_with_data(SC_EVENT_HIDE_FOCUS_POINT, (void *) (uintptr_t) id);
+    return 0;
+}
+
+static void
+cancel_focus_timer(struct sc_screen *screen) {
+    if (screen->focus_timer) {
+        SDL_RemoveTimer(screen->focus_timer);
+        screen->focus_timer = 0;
+    }
+}
+
+void
+sc_screen_show_focus_point(struct sc_screen *screen, float x, float y) {
+    if (!screen->window_shown) {
+        return;
+    }
+
+    cancel_focus_timer(screen);
+    float scale = sc_sdl_get_window_pixel_density(screen->window);
+    const SDL_FRect *r = &screen->rect;
+    screen->focus_point.x = (x * scale - r->x) / r->w;
+    screen->focus_point.y = (y * scale - r->y) / r->h;
+    screen->focus_timer = SDL_AddTimer(900, on_focus_timeout, NULL);
+    if (!screen->focus_timer) {
+        LOGW("Could not schedule focus indicator timeout: %s", SDL_GetError());
+    }
+    sc_screen_render(screen, false);
+}
+
+void
+sc_screen_hide_focus_point(struct sc_screen *screen) {
+    if (screen->focus_timer) {
+        cancel_focus_timer(screen);
+        sc_screen_render(screen, false);
+    }
 }
 
 static void
@@ -535,6 +603,7 @@ sc_screen_init(struct sc_screen *screen,
     screen->resize_pending = false;
     screen->window_shown = false;
     screen->paused = false;
+    screen->focus_timer = 0;
     screen->resume_frame = NULL;
     screen->orientation = SC_ORIENTATION_0;
     screen->disconnected = false;
@@ -860,6 +929,7 @@ sc_screen_join(struct sc_screen *screen) {
 
 void
 sc_screen_destroy(struct sc_screen *screen) {
+    cancel_focus_timer(screen);
 #ifndef NDEBUG
     assert(!screen->open);
 #endif
@@ -977,6 +1047,7 @@ sc_screen_set_orientation(struct sc_screen *screen,
     set_content_size(screen, new_content_size, true);
 
     screen->orientation = orientation;
+    cancel_focus_timer(screen);
     LOGI("Display orientation set to %s", sc_orientation_get_name(orientation));
 
     sc_screen_render(screen, true);
@@ -1093,6 +1164,9 @@ sc_screen_set_paused(struct sc_screen *screen, bool paused) {
         LOGI("Display screen re-paused");
     }
 
+    if (paused) {
+        sc_screen_hide_focus_point(screen);
+    }
     screen->paused = paused;
 }
 
@@ -1241,6 +1315,14 @@ sc_screen_handle_event(struct sc_screen *screen, const SDL_Event *event) {
             sc_screen_render(screen, false);
             return true;
         }
+        case SC_EVENT_HIDE_FOCUS_POINT: {
+            SDL_TimerID id = (SDL_TimerID) (uintptr_t) event->user.data1;
+            if (screen->focus_timer == id) {
+                screen->focus_timer = 0;
+                sc_screen_render(screen, false);
+            }
+            return true;
+        }
         case SC_EVENT_NEW_FRAME: {
             bool ok = sc_screen_update_frame(screen);
             if (!ok) {
@@ -1280,6 +1362,7 @@ sc_screen_handle_event(struct sc_screen *screen, const SDL_Event *event) {
         case SC_EVENT_DEVICE_DISCONNECTED:
             assert(!screen->disconnected);
             screen->disconnected = true;
+            cancel_focus_timer(screen);
             if (!screen->window_shown) {
                 // No window open
                 return true;

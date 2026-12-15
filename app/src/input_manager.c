@@ -351,7 +351,9 @@ camera_focus(struct sc_input_manager *im, enum sc_control_msg_type type) {
 
     if (!sc_controller_push_msg(im->controller, &msg)) {
         LOGW("Could not adjust camera focus");
+        return;
     }
+    sc_screen_hide_focus_point(im->screen);
 }
 
 static void
@@ -370,7 +372,9 @@ camera_focus_at(struct sc_input_manager *im, float x, float y) {
     };
     if (!sc_controller_push_msg(im->controller, &msg)) {
         LOGW("Could not set camera focus point");
+        return;
     }
+    sc_screen_show_focus_point(screen, x, y);
 }
 
 static void
